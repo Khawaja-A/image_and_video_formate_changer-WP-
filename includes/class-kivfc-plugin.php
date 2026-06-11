@@ -176,8 +176,12 @@ final class KIVFC_Plugin {
 		<div class="kivfc-shortcode">
 			<?php if ( $show_heading ) : ?>
 				<header class="kivfc-shortcode__header">
-					<p><?php echo esc_html__( 'Media Library Converter', 'khawaja-media-converter' ); ?></p>
-					<h2><?php echo esc_html__( 'Convert existing WordPress media', 'khawaja-media-converter' ); ?></h2>
+					<img src="<?php echo esc_url( KIVFC_PLUGIN_URL . 'assets/images/plugin-logo.svg' ); ?>" alt="" width="72" height="72" />
+					<div>
+						<p><?php echo esc_html__( 'Media Library Converter', 'khawaja-media-converter' ); ?></p>
+						<h2><?php echo esc_html__( 'Convert existing WordPress media', 'khawaja-media-converter' ); ?></h2>
+						<span><?php echo esc_html__( 'Created by Khawaja Abdul Rehman', 'khawaja-media-converter' ); ?></span>
+					</div>
 				</header>
 			<?php endif; ?>
 			<div
@@ -196,12 +200,14 @@ final class KIVFC_Plugin {
 	 * @return void
 	 */
 	public function register_admin_page() {
-		$this->admin_page_hook = add_media_page(
+		$this->admin_page_hook = add_menu_page(
 			esc_html__( 'Media Format Converter', 'khawaja-media-converter' ),
 			esc_html__( 'Format Converter', 'khawaja-media-converter' ),
 			'upload_files',
 			'kivfc-media-converter',
-			array( $this, 'render_admin_page' )
+			array( $this, 'render_admin_page' ),
+			$this->get_menu_icon(),
+			58
 		);
 	}
 
@@ -232,10 +238,12 @@ final class KIVFC_Plugin {
 		?>
 		<div class="wrap kivfc-admin-page">
 			<div class="kivfc-admin-hero">
+				<img class="kivfc-admin-logo" src="<?php echo esc_url( KIVFC_PLUGIN_URL . 'assets/images/plugin-logo.svg' ); ?>" alt="" width="92" height="92" />
 				<div>
 					<p><?php echo esc_html__( 'Media Library Format Converter', 'khawaja-media-converter' ); ?></p>
 					<h1><?php echo esc_html__( 'Convert existing WordPress images and videos', 'khawaja-media-converter' ); ?></h1>
 					<span><?php echo esc_html__( 'Select files already uploaded in Media Library, convert them, and save the converted version back to WordPress.', 'khawaja-media-converter' ); ?></span>
+					<span class="kivfc-creator-credit"><?php echo esc_html__( 'Created by Khawaja Abdul Rehman', 'khawaja-media-converter' ); ?></span>
 				</div>
 			</div>
 			<div
@@ -370,6 +378,9 @@ final class KIVFC_Plugin {
 				'ajaxAction'   => self::AJAX_ACTION,
 				'nonce'        => wp_create_nonce( self::NONCE_ACTION ),
 				'maxSelection' => 50,
+				'logoUrl'      => KIVFC_PLUGIN_URL . 'assets/images/plugin-logo.svg',
+				'creatorName'  => 'Khawaja Abdul Rehman',
+				'creatorUrl'   => 'https://github.com/Khawaja-A',
 				'strings'      => $this->get_script_strings(),
 			)
 		);
@@ -427,5 +438,25 @@ final class KIVFC_Plugin {
 			'webm' => 'video/webm',
 			'mp4'  => 'video/mp4',
 		);
+	}
+
+	/**
+	 * Return a compact SVG data URI for the admin menu icon.
+	 *
+	 * @return string
+	 */
+	private function get_menu_icon() {
+		$icon_path = KIVFC_PLUGIN_DIR . 'assets/images/plugin-logo-menu.svg';
+
+		if ( ! file_exists( $icon_path ) ) {
+			return 'dashicons-format-gallery';
+		}
+
+		$svg = file_get_contents( $icon_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		if ( false === $svg ) {
+			return 'dashicons-format-gallery';
+		}
+
+		return 'data:image/svg+xml;base64,' . base64_encode( $svg ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 	}
 }

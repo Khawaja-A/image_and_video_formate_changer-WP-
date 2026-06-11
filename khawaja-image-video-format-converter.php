@@ -3,10 +3,11 @@
  * Plugin Name:       Khawaja Image & Video Format Converter
  * Plugin URI:        https://github.com/Khawaja-A/image_and_video_formate_changer-WP-
  * Description:       Convert existing WordPress Media Library images and videos with image watermark options.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Khawaja Abdul Rehman
+ * Author URI:        https://github.com/Khawaja-A
  * License:           GPL v2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       khawaja-media-converter
@@ -19,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KIVFC_VERSION', '1.1.0' );
+define( 'KIVFC_VERSION', '1.2.0' );
 define( 'KIVFC_PLUGIN_FILE', __FILE__ );
 define( 'KIVFC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KIVFC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

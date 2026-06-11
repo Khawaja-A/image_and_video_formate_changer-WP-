@@ -101,6 +101,7 @@
     render() {
       this.root.innerHTML = `
         <div class="kivfc-app">
+          ${this.renderBrand()}
           <div class="kivfc-toolbar">
             <div class="kivfc-modebar" role="tablist" aria-label="Converter mode">
               <button type="button" class="${this.mode === 'image' ? 'is-active' : ''}" data-mode="image" role="tab" aria-selected="${this.mode === 'image'}">${escapeHtml(strings.imageMode)}</button>
@@ -147,6 +148,27 @@
       `;
 
       this.bindEvents();
+    }
+
+    renderBrand() {
+      const creator = data.creatorName || 'Khawaja Abdul Rehman';
+      const creatorText = `Created by ${creator}`;
+      const logo = data.logoUrl
+        ? `<img src="${escapeHtml(data.logoUrl)}" alt="" width="54" height="54">`
+        : '<span class="kivfc-brand-mark" aria-hidden="true">K</span>';
+      const credit = data.creatorUrl
+        ? `<a href="${escapeHtml(data.creatorUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(creatorText)}</a>`
+        : `<span>${escapeHtml(creatorText)}</span>`;
+
+      return `
+        <div class="kivfc-brand">
+          ${logo}
+          <div>
+            <strong>Khawaja Media Converter</strong>
+            ${credit}
+          </div>
+        </div>
+      `;
     }
 
     renderMediaPicker() {

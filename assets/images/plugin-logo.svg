@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="title desc">
+  <title id="title">Khawaja Media Converter</title>
+  <desc id="desc">A media format converter logo with image, video, and conversion arrows.</desc>
+  <defs>
+    <linearGradient id="kivfc-bg" x1="34" y1="24" x2="162" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="0.54" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="kivfc-card" x1="60" y1="52" x2="132" y2="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e8f3ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="#f8fafc"/>
+  <rect x="16" y="16" width="160" height="160" rx="38" fill="url(#kivfc-bg)"/>
+  <path d="M55 62c0-8.3 6.7-15 15-15h54c8.3 0 15 6.7 15 15v54c0 8.3-6.7 15-15 15H70c-8.3 0-15-6.7-15-15V62Z" fill="url(#kivfc-card)" stroke="rgba(255,255,255,.72)" stroke-width="4"/>
+  <path d="M73 109 88.5 91.5l13 14L112 94l19 23H69l4-8Z" fill="#0f766e"/>
+  <circle cx="83" cy="72" r="8" fill="#f59e0b"/>
+  <path d="M134 68h15.5c8.6 0 15.5 6.9 15.5 15.5S158.1 99 149.5 99H144" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <path d="m149 53 17 15-17 15" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M58 124H42.5C33.9 124 27 117.1 27 108.5S33.9 93 42.5 93H48" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <path d="m43 139-17-15 17-15" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M79 141h34" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+  <path d="M80 151h32" stroke="#fef3c7" stroke-width="7" stroke-linecap="round"/>
+</svg>

@@ -4,11 +4,13 @@ Tags: image converter, video converter, webp, watermark, media
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Convert existing WordPress Media Library images and videos with optional text or logo watermarks for images.
+
+Created by Khawaja Abdul Rehman.
 
 == Description ==
 
@@ -16,7 +18,7 @@ Khawaja Image & Video Format Converter adds a Media Library conversion tool to W
 
 Open the tool from:
 
-`Media > Format Converter`
+`Format Converter`
 
 The plugin can also render for logged-in users with upload permissions using:
 
@@ -28,6 +30,7 @@ Features:
 * Convert images to WebP, JPEG, PNG, and AVIF when supported by the browser.
 * Convert videos to WebM or MP4 when supported by the browser MediaRecorder API.
 * Save converted files back into the WordPress Media Library as new attachments.
+* Branded light-mode admin interface with custom plugin logo.
 * Add text watermarks to converted images.
 * Add logo/image watermarks to converted images.
 * Choose watermark font size, position, color, boldness, overlay, and opacity.
@@ -42,7 +45,7 @@ Video conversion support depends on the visitor's browser. Browser-based video c
 
 1. Upload the plugin folder to `/wp-content/plugins/`.
 2. Activate the plugin from the WordPress Plugins screen.
-3. Open Media > Format Converter.
+3. Open Format Converter in the WordPress admin menu.
 4. Select existing Media Library images or videos and convert them.
 
 == Frequently Asked Questions ==
@@ -60,6 +63,10 @@ The plugin uses browser-native media APIs, so available output formats depend on
 Version 1.0.0 supports text and logo watermarks for images. Video watermarking is not included yet.
 
 == Changelog ==
+
+= 1.2.0 =
+* Add custom plugin logo and admin menu icon.
+* Add creator details for Khawaja Abdul Rehman in the plugin UI and metadata.
 
 = 1.1.0 =
 * Redesign the plugin as a light-mode Media Library converter.
