@@ -6,20 +6,29 @@
     {
       imageMode: 'Images',
       videoMode: 'Videos',
-      queue: 'Queue',
-      results: 'Results',
-      output: 'Output',
-      chooseFiles: 'Choose Files',
-      download: 'Download',
+      selectImages: 'Select Images from Media Library',
+      selectVideos: 'Select Videos from Media Library',
+      selectLogo: 'Select Logo from Media Library',
+      changeSelection: 'Change Selection',
+      convertImages: 'Convert Images and Save',
+      convertVideos: 'Convert Videos and Save',
       clear: 'Clear',
-      convertImages: 'Convert Images',
-      convertVideos: 'Convert Videos',
       convertedAt: 'Converted at',
       lastConverted: 'Last converted:',
+      noSelection: 'Select media from the WordPress Media Library first.',
       noFilesConverted: 'No files were converted. Check the file list for errors.',
       unsupportedVideo: 'This browser does not support the selected video output format.',
-      videoAudioNotice: 'Video conversion is browser-based and exports silent video for compatibility.',
-      watermarkLogoError: 'Choose an image file for the watermark logo.',
+      videoAudioNotice: 'Video conversion uses browser media APIs. Some browsers may export silent video or may not support MP4.',
+      openAttachment: 'Open attachment',
+      download: 'Download',
+      savedToLibrary: 'Saved to Media Library',
+      savingToLibrary: 'Saving to Media Library',
+      conversionSettings: 'Conversion settings',
+      selectedMedia: 'Selected Media',
+      conversionResults: 'Conversion results',
+      mediaLibraryOnly: 'This tool only uses files that already exist in your WordPress Media Library.',
+      fetchError: 'The selected media file could not be read from your site.',
+      uploadError: 'The converted file could not be saved to the Media Library.',
     },
     data.strings || {},
   );
@@ -69,10 +78,10 @@
     watermarkFontSize: '48',
     watermarkLogoSize: '160',
     watermarkPosition: 'bottom-right',
-    watermarkColor: '#ffffff',
+    watermarkColor: '#111827',
     watermarkWeight: '700',
-    watermarkBackdrop: 'dark',
-    watermarkOpacity: 0.82,
+    watermarkBackdrop: 'light',
+    watermarkOpacity: 0.86,
   };
 
   class KivfcConverter {
@@ -80,7 +89,7 @@
       this.root = root;
       this.mode = root.dataset.defaultMode === 'video' ? 'video' : 'image';
       this.settings = Object.assign({}, defaults);
-      this.files = [];
+      this.media = [];
       this.results = [];
       this.notice = '';
       this.progress = { label: 'Waiting', current: 0, total: 0, percent: 0 };
@@ -91,37 +100,45 @@
 
     render() {
       this.root.innerHTML = `
-        <div class="kivfc-shell">
-          <div class="kivfc-modebar" role="tablist" aria-label="Converter mode">
-            <button type="button" class="${this.mode === 'image' ? 'is-active' : ''}" data-mode="image" role="tab" aria-selected="${this.mode === 'image'}">${escapeHtml(strings.imageMode)}</button>
-            <button type="button" class="${this.mode === 'video' ? 'is-active' : ''}" data-mode="video" role="tab" aria-selected="${this.mode === 'video'}">${escapeHtml(strings.videoMode)}</button>
+        <div class="kivfc-app">
+          <div class="kivfc-toolbar">
+            <div class="kivfc-modebar" role="tablist" aria-label="Converter mode">
+              <button type="button" class="${this.mode === 'image' ? 'is-active' : ''}" data-mode="image" role="tab" aria-selected="${this.mode === 'image'}">${escapeHtml(strings.imageMode)}</button>
+              <button type="button" class="${this.mode === 'video' ? 'is-active' : ''}" data-mode="video" role="tab" aria-selected="${this.mode === 'video'}">${escapeHtml(strings.videoMode)}</button>
+            </div>
+            <p>${escapeHtml(strings.mediaLibraryOnly)}</p>
           </div>
 
           ${this.notice ? `<div class="kivfc-notice">${escapeHtml(this.notice)}</div>` : ''}
 
-          <div class="kivfc-grid">
-            <section class="kivfc-panel">
-              <div class="kivfc-panel-heading">
-                <span>${escapeHtml(strings.queue)}</span>
-                <strong>${this.files.length} file${this.files.length === 1 ? '' : 's'} selected</strong>
+          <div class="kivfc-layout">
+            <section class="kivfc-card kivfc-selection-card">
+              <div class="kivfc-card-heading">
+                <div>
+                  <span>Step 1</span>
+                  <h2>${escapeHtml(strings.selectedMedia)}</h2>
+                </div>
+                <strong>${this.media.length} selected</strong>
               </div>
-              ${this.renderDropzone()}
-              ${this.renderQueue()}
+              ${this.renderMediaPicker()}
+              ${this.renderSelectedMedia()}
             </section>
 
-            <section class="kivfc-panel">
-              <div class="kivfc-panel-heading">
-                <span>${escapeHtml(strings.output)}</span>
-                <strong>Conversion settings</strong>
+            <aside class="kivfc-card">
+              <div class="kivfc-card-heading">
+                <div>
+                  <span>Step 2</span>
+                  <h2>${escapeHtml(strings.conversionSettings)}</h2>
+                </div>
               </div>
               ${this.renderSettings()}
               <div class="kivfc-actions">
-                <button class="kivfc-primary" type="button" data-action="convert" ${this.isWorking || this.files.length === 0 ? 'disabled' : ''}>
+                <button class="kivfc-primary" type="button" data-action="convert" ${this.isWorking || this.media.length === 0 ? 'disabled' : ''}>
                   ${escapeHtml(this.mode === 'image' ? strings.convertImages : strings.convertVideos)}
                 </button>
-                <button class="kivfc-secondary" type="button" data-action="clear" ${this.isWorking || this.files.length === 0 ? 'disabled' : ''}>${escapeHtml(strings.clear)}</button>
+                <button class="kivfc-secondary" type="button" data-action="clear" ${this.isWorking || this.media.length === 0 ? 'disabled' : ''}>${escapeHtml(strings.clear)}</button>
               </div>
-            </section>
+            </aside>
           </div>
 
           ${this.renderProgress()}
@@ -132,50 +149,47 @@
       this.bindEvents();
     }
 
-    renderDropzone() {
-      const accept = this.mode === 'image' ? 'image/*' : 'video/*';
-      const description = this.mode === 'image'
-        ? `PNG, JPG, WebP, AVIF up to ${Number(data.maxImageFiles) || 100} images`
-        : `WebM or MP4 output where supported by the visitor browser`;
-
+    renderMediaPicker() {
       return `
-        <div class="kivfc-dropzone" data-action="choose">
-          <input class="kivfc-file-input" type="file" accept="${accept}" multiple hidden>
-          <div class="kivfc-folder" aria-hidden="true"></div>
-          <strong>Drop files here or click to upload</strong>
-          <span>${escapeHtml(description)}</span>
-          <button type="button" class="kivfc-secondary">${escapeHtml(strings.chooseFiles)}</button>
+        <div class="kivfc-picker">
+          <div class="kivfc-picker-icon" aria-hidden="true">+</div>
+          <div>
+            <strong>${escapeHtml(this.mode === 'image' ? strings.selectImages : strings.selectVideos)}</strong>
+            <span>${this.mode === 'image' ? 'Choose uploaded image attachments only.' : 'Choose uploaded video attachments only.'}</span>
+          </div>
+          <button type="button" class="kivfc-secondary" data-action="select-media">
+            ${escapeHtml(this.media.length ? strings.changeSelection : (this.mode === 'image' ? strings.selectImages : strings.selectVideos))}
+          </button>
         </div>
       `;
     }
 
-    renderQueue() {
-      if (this.files.length === 0) {
-        return '<div class="kivfc-empty">No files selected.</div>';
+    renderSelectedMedia() {
+      if (this.media.length === 0) {
+        return '<div class="kivfc-empty">No Media Library items selected yet.</div>';
       }
 
       return `
-        <div class="kivfc-file-list">
-          ${this.files.map((item) => this.renderFileRow(item)).join('')}
+        <div class="kivfc-media-grid">
+          ${this.media.map((item) => this.renderMediaCard(item)).join('')}
         </div>
       `;
     }
 
-    renderFileRow(item) {
-      const status = item.error ? item.error : item.status;
-      const preview = this.mode === 'image'
-        ? `<img src="${item.previewUrl}" alt="">`
-        : `<video src="${item.previewUrl}" muted playsinline></video>`;
+    renderMediaCard(item) {
+      const preview = item.type === 'image'
+        ? `<img src="${escapeHtml(item.thumbnailUrl || item.url)}" alt="">`
+        : `<div class="kivfc-video-thumb" aria-hidden="true">Video</div>`;
 
       return `
-        <article class="kivfc-file-row">
+        <article class="kivfc-media-card">
           ${preview}
           <div>
-            <strong title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</strong>
-            <span>${formatBytes(item.file.size)}</span>
-            <em class="kivfc-status kivfc-status--${escapeHtml(item.status)}">${escapeHtml(status)}</em>
+            <strong title="${escapeHtml(item.filename)}">${escapeHtml(item.filename)}</strong>
+            <span>${escapeHtml(item.mime || 'media')}</span>
+            <em class="kivfc-status kivfc-status--${escapeHtml(item.status)}">${escapeHtml(item.error || item.status)}</em>
           </div>
-          <button type="button" class="kivfc-icon-button" data-remove-file="${item.id}" aria-label="Remove file">×</button>
+          <button type="button" class="kivfc-icon-button" data-remove-media="${item.id}" aria-label="Remove media">×</button>
         </article>
       `;
     }
@@ -188,7 +202,7 @@
       return `
         <div class="kivfc-controls">
           <label>
-            <span>Format</span>
+            <span>Output format</span>
             <select data-setting="imageFormat" ${this.isWorking ? 'disabled' : ''}>
               ${renderOptions(imageFormats, this.settings.imageFormat)}
             </select>
@@ -219,7 +233,7 @@
       return `
         <div class="kivfc-controls">
           <label>
-            <span>Format</span>
+            <span>Output format</span>
             <select data-setting="videoFormat" ${this.isWorking ? 'disabled' : ''}>
               ${renderOptions(videoFormats, this.settings.videoFormat)}
             </select>
@@ -253,7 +267,7 @@
       return `
         <div class="kivfc-watermark">
           <div class="kivfc-watermark-heading">
-            <span>Watermark</span>
+            <span>Optional</span>
             <strong>Image watermark</strong>
           </div>
           <label class="kivfc-check">
@@ -325,9 +339,8 @@
           <input type="number" min="24" max="1200" value="${escapeHtml(this.settings.watermarkLogoSize)}" data-setting="watermarkLogoSize" ${disabled ? 'disabled' : ''}>
         </label>
         <div class="kivfc-logo-field">
-          <input class="kivfc-logo-input" type="file" accept="image/*" hidden>
-          <button type="button" class="kivfc-secondary" data-action="choose-logo" ${disabled ? 'disabled' : ''}>Choose Logo</button>
-          ${this.watermarkLogo ? `<img src="${this.watermarkLogo.previewUrl}" alt=""><button type="button" class="kivfc-icon-button" data-action="remove-logo" aria-label="Remove logo">×</button>` : '<span>No logo selected</span>'}
+          <button type="button" class="kivfc-secondary" data-action="select-logo" ${disabled ? 'disabled' : ''}>${escapeHtml(strings.selectLogo)}</button>
+          ${this.watermarkLogo ? `<img src="${escapeHtml(this.watermarkLogo.thumbnailUrl || this.watermarkLogo.url)}" alt=""><button type="button" class="kivfc-icon-button" data-action="remove-logo" aria-label="Remove logo">×</button>` : '<span>No logo selected</span>'}
         </div>
       `;
     }
@@ -359,11 +372,11 @@
       const latest = this.results.reduce((max, result) => Math.max(max, result.convertedAt), 0);
 
       return `
-        <section class="kivfc-results">
+        <section class="kivfc-card kivfc-results">
           <div class="kivfc-results-heading">
             <div>
-              <span>${escapeHtml(strings.results)}</span>
-              <strong>Conversion results</strong>
+              <span>Step 3</span>
+              <h2>${escapeHtml(strings.conversionResults)}</h2>
             </div>
             <div class="kivfc-summary">
               ${formatBytes(original)} -&gt; ${formatBytes(converted)}
@@ -380,8 +393,11 @@
 
     renderResultCard(result) {
       const preview = result.previewType === 'image'
-        ? `<img class="kivfc-result-preview" src="${result.url}" alt="">`
-        : `<video class="kivfc-result-preview" src="${result.url}" controls></video>`;
+        ? `<img class="kivfc-result-preview" src="${escapeHtml(result.url)}" alt="">`
+        : `<video class="kivfc-result-preview" src="${escapeHtml(result.url)}" controls></video>`;
+      const attachmentLink = result.savedAttachment && result.savedAttachment.editUrl
+        ? `<a class="kivfc-secondary" href="${escapeHtml(result.savedAttachment.editUrl)}">${escapeHtml(strings.openAttachment)}</a>`
+        : '';
 
       return `
         <article class="kivfc-result-card">
@@ -399,7 +415,11 @@
             <span>${escapeHtml(strings.convertedAt)}</span>
             <strong>${formatClockTime(result.convertedAt)}</strong>
           </div>
-          <button type="button" class="kivfc-primary" data-download="${result.id}">${escapeHtml(strings.download)}</button>
+          <div class="kivfc-save-state">${escapeHtml(strings.savedToLibrary)}</div>
+          <div class="kivfc-result-actions">
+            ${attachmentLink}
+            <button type="button" class="kivfc-primary" data-download="${result.id}">${escapeHtml(strings.download)}</button>
+          </div>
         </article>
       `;
     }
@@ -409,41 +429,42 @@
         button.addEventListener('click', () => this.setMode(button.dataset.mode));
       });
 
-      const dropzone = this.root.querySelector('.kivfc-dropzone');
-      const fileInput = this.root.querySelector('.kivfc-file-input');
-      if (dropzone && fileInput) {
-        dropzone.addEventListener('click', (event) => {
-          if (event.target !== fileInput) {
-            fileInput.click();
-          }
-        });
-        fileInput.addEventListener('change', () => {
-          this.addFiles(fileInput.files);
-          fileInput.value = '';
-        });
-        ['dragenter', 'dragover'].forEach((eventName) => {
-          dropzone.addEventListener(eventName, (event) => {
-            event.preventDefault();
-            dropzone.classList.add('is-dragging');
-          });
-        });
-        ['dragleave', 'drop'].forEach((eventName) => {
-          dropzone.addEventListener(eventName, (event) => {
-            event.preventDefault();
-            dropzone.classList.remove('is-dragging');
-          });
-        });
-        dropzone.addEventListener('drop', (event) => this.addFiles(event.dataTransfer.files));
-      }
-
       this.root.querySelectorAll('[data-setting]').forEach((control) => {
         const eventName = control.tagName === 'SELECT' || control.type === 'checkbox' ? 'change' : 'input';
         control.addEventListener(eventName, () => this.updateSetting(control));
       });
 
-      this.root.querySelectorAll('[data-remove-file]').forEach((button) => {
-        button.addEventListener('click', () => this.removeFile(button.dataset.removeFile));
+      this.root.querySelectorAll('[data-remove-media]').forEach((button) => {
+        button.addEventListener('click', () => this.removeMedia(Number(button.dataset.removeMedia)));
       });
+
+      const selectMedia = this.root.querySelector('[data-action="select-media"]');
+      if (selectMedia) {
+        selectMedia.addEventListener('click', () => this.openMediaLibrary(this.mode));
+      }
+
+      const selectLogo = this.root.querySelector('[data-action="select-logo"]');
+      if (selectLogo) {
+        selectLogo.addEventListener('click', () => this.openMediaLibrary('image', true));
+      }
+
+      const removeLogo = this.root.querySelector('[data-action="remove-logo"]');
+      if (removeLogo) {
+        removeLogo.addEventListener('click', () => {
+          this.watermarkLogo = null;
+          this.render();
+        });
+      }
+
+      const convertButton = this.root.querySelector('[data-action="convert"]');
+      if (convertButton) {
+        convertButton.addEventListener('click', () => this.convertAll());
+      }
+
+      const clearButton = this.root.querySelector('[data-action="clear"]');
+      if (clearButton) {
+        clearButton.addEventListener('click', () => this.clearAll());
+      }
 
       this.root.querySelectorAll('[data-download]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -453,28 +474,6 @@
           }
         });
       });
-
-      const convertButton = this.root.querySelector('[data-action="convert"]');
-      if (convertButton) {
-        convertButton.addEventListener('click', () => this.convertAll());
-      }
-
-      const clearButton = this.root.querySelector('[data-action="clear"]');
-      if (clearButton) {
-        clearButton.addEventListener('click', () => this.clearFiles());
-      }
-
-      const logoButton = this.root.querySelector('[data-action="choose-logo"]');
-      const logoInput = this.root.querySelector('.kivfc-logo-input');
-      if (logoButton && logoInput) {
-        logoButton.addEventListener('click', () => logoInput.click());
-        logoInput.addEventListener('change', () => this.handleLogoInput(logoInput));
-      }
-
-      const removeLogo = this.root.querySelector('[data-action="remove-logo"]');
-      if (removeLogo) {
-        removeLogo.addEventListener('click', () => this.removeLogo());
-      }
     }
 
     setMode(nextMode) {
@@ -483,7 +482,11 @@
       }
 
       this.mode = nextMode;
-      this.clearFiles();
+      this.media = [];
+      this.results = [];
+      this.notice = '';
+      this.progress = { label: 'Waiting', current: 0, total: 0, percent: 0 };
+      this.render();
     }
 
     updateSetting(control) {
@@ -503,86 +506,65 @@
       this.render();
     }
 
-    addFiles(fileList) {
-      if (!fileList || this.isWorking) {
+    openMediaLibrary(type, isLogo = false) {
+      if (!window.wp || !window.wp.media) {
+        this.notice = 'The WordPress Media Library is not available on this screen.';
+        this.render();
         return;
       }
 
-      const maxFiles = this.mode === 'image' ? Number(data.maxImageFiles) || 100 : Number(data.maxVideoFiles) || 20;
-      const incoming = Array.from(fileList).filter((file) => {
-        return this.mode === 'image' ? file.type.startsWith('image/') : file.type.startsWith('video/');
+      const frame = window.wp.media({
+        title: isLogo ? strings.selectLogo : (type === 'image' ? strings.selectImages : strings.selectVideos),
+        button: { text: isLogo ? strings.selectLogo : strings.changeSelection },
+        library: { type },
+        multiple: !isLogo,
       });
-      const space = Math.max(0, maxFiles - this.files.length);
 
-      incoming.slice(0, space).forEach((file) => {
-        this.files.push({
-          id: makeId(),
-          file,
-          previewUrl: URL.createObjectURL(file),
-          status: 'ready',
-          error: '',
+      frame.on('select', () => {
+        const selection = frame.state().get('selection');
+        const selected = [];
+
+        selection.each((attachment) => {
+          selected.push(normalizeAttachment(attachment.toJSON()));
         });
+
+        if (isLogo) {
+          this.watermarkLogo = selected[0] || null;
+          this.settings.watermarkEnabled = true;
+          this.settings.watermarkMode = 'image';
+        } else {
+          this.media = selected
+            .filter((item) => item.type === type)
+            .slice(0, Number(data.maxSelection) || 50)
+            .map((item) => Object.assign({}, item, { status: 'ready', error: '' }));
+          this.results = [];
+          this.notice = '';
+        }
+
+        this.render();
       });
 
-      this.notice = '';
+      frame.open();
+    }
+
+    removeMedia(id) {
+      this.media = this.media.filter((item) => item.id !== id);
       this.render();
     }
 
-    removeFile(id) {
-      const file = this.files.find((item) => item.id === id);
-      if (file) {
-        URL.revokeObjectURL(file.previewUrl);
-      }
-      this.files = this.files.filter((item) => item.id !== id);
-      this.render();
-    }
-
-    clearFiles() {
-      this.files.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    clearAll() {
       this.results.forEach((item) => URL.revokeObjectURL(item.url));
-      this.files = [];
+      this.media = [];
       this.results = [];
       this.notice = '';
       this.progress = { label: 'Waiting', current: 0, total: 0, percent: 0 };
       this.render();
     }
 
-    handleLogoInput(input) {
-      const file = input.files && input.files[0];
-      input.value = '';
-
-      if (!file) {
-        return;
-      }
-
-      if (!file.type.startsWith('image/')) {
-        this.notice = strings.watermarkLogoError;
-        this.render();
-        return;
-      }
-
-      this.removeLogo(false);
-      this.watermarkLogo = {
-        file,
-        previewUrl: URL.createObjectURL(file),
-      };
-      this.settings.watermarkMode = 'image';
-      this.settings.watermarkEnabled = true;
-      this.render();
-    }
-
-    removeLogo(shouldRender = true) {
-      if (this.watermarkLogo) {
-        URL.revokeObjectURL(this.watermarkLogo.previewUrl);
-      }
-      this.watermarkLogo = null;
-      if (shouldRender) {
-        this.render();
-      }
-    }
-
     async convertAll() {
-      if (this.isWorking || this.files.length === 0) {
+      if (this.isWorking || this.media.length === 0) {
+        this.notice = strings.noSelection;
+        this.render();
         return;
       }
 
@@ -590,22 +572,33 @@
       this.results = [];
       this.notice = '';
       this.isWorking = true;
-      this.progress = { label: 'Starting', current: 0, total: this.files.length, percent: 0 };
-      this.files = this.files.map((item) => Object.assign({}, item, { status: 'ready', error: '' }));
+      this.media = this.media.map((item) => Object.assign({}, item, { status: 'ready', error: '' }));
+      this.progress = { label: 'Starting', current: 0, total: this.media.length, percent: 0 };
       this.render();
 
       const converted = [];
 
-      for (let index = 0; index < this.files.length; index += 1) {
-        const item = this.files[index];
+      for (let index = 0; index < this.media.length; index += 1) {
+        const item = this.media[index];
         item.status = 'working';
-        this.progress = { label: 'Converting', current: index, total: this.files.length, percent: Math.round((index / this.files.length) * 100) };
+        this.progress = {
+          label: 'Converting',
+          current: index,
+          total: this.media.length,
+          percent: Math.round((index / this.media.length) * 100),
+        };
         this.render();
 
         try {
           const result = this.mode === 'image'
             ? await this.convertImage(item)
             : await this.convertVideo(item, index);
+
+          item.status = 'saving';
+          this.progress.label = strings.savingToLibrary;
+          this.render();
+
+          result.savedAttachment = await this.saveConvertedMedia(result, item.id);
           item.status = 'done';
           converted.push(result);
         } catch (error) {
@@ -614,10 +607,10 @@
         }
 
         this.progress = {
-          label: index + 1 === this.files.length ? 'Complete' : 'Converting',
+          label: index + 1 === this.media.length ? 'Complete' : 'Converting',
           current: index + 1,
-          total: this.files.length,
-          percent: Math.round(((index + 1) / this.files.length) * 100),
+          total: this.media.length,
+          percent: Math.round(((index + 1) / this.media.length) * 100),
         };
         this.render();
       }
@@ -630,7 +623,8 @@
 
     async convertImage(item) {
       const format = imageFormats.find((entry) => entry.value === this.settings.imageFormat) || imageFormats[0];
-      const image = await loadImage(item.file);
+      const sourceBlob = await fetchMediaBlob(item.url);
+      const image = await loadImageFromBlob(sourceBlob);
       const size = calculateImageSize(
         image.naturalWidth,
         image.naturalHeight,
@@ -663,18 +657,7 @@
         throw new Error(`${format.label} output is not supported by this browser.`);
       }
 
-      const outputName = buildOutputName(this.settings.filePrefix, item.file.name, format.extension);
-      return {
-        id: makeId(),
-        sourceName: item.file.name,
-        outputName,
-        originalSize: item.file.size,
-        convertedSize: blob.size,
-        convertedAt: Date.now(),
-        blob,
-        url: URL.createObjectURL(blob),
-        previewType: 'image',
-      };
+      return this.buildResult(item, blob, format.extension, 'image');
     }
 
     async convertVideo(item, index) {
@@ -684,36 +667,64 @@
         throw new Error(strings.unsupportedVideo);
       }
 
+      const sourceBlob = await fetchMediaBlob(item.url);
       const maxWidth = parsePositiveNumber(this.settings.videoMaxWidth);
       const blob = await encodeVideoFromCanvas(
-        item.file,
+        sourceBlob,
         mimeType,
         Number(this.settings.quality),
         maxWidth,
         (fileProgress) => {
-          const percent = ((index + fileProgress) / this.files.length) * 100;
+          const percent = ((index + fileProgress) / this.media.length) * 100;
           this.progress = {
             label: 'Encoding video',
             current: index,
-            total: this.files.length,
+            total: this.media.length,
             percent: Math.min(99, Math.round(percent)),
           };
           this.render();
         },
       );
-      const outputName = buildOutputName(this.settings.filePrefix, item.file.name, format.extension);
+
+      return this.buildResult(item, blob, format.extension, 'video');
+    }
+
+    buildResult(item, blob, extension, previewType) {
+      const outputName = buildOutputName(this.settings.filePrefix, item.filename || getFileNameFromUrl(item.url), extension);
 
       return {
         id: makeId(),
-        sourceName: item.file.name,
+        sourceName: item.filename || item.title || 'media',
         outputName,
-        originalSize: item.file.size,
+        originalSize: Number(item.filesizeInBytes) || blob.size,
         convertedSize: blob.size,
         convertedAt: Date.now(),
         blob,
         url: URL.createObjectURL(blob),
-        previewType: 'video',
+        previewType,
       };
+    }
+
+    async saveConvertedMedia(result, sourceAttachmentId) {
+      const formData = new FormData();
+      formData.append('action', data.ajaxAction || 'kivfc_save_converted_media');
+      formData.append('nonce', data.nonce || '');
+      formData.append('source_attachment_id', String(sourceAttachmentId || 0));
+      formData.append('file_name', result.outputName);
+      formData.append('file', result.blob, result.outputName);
+
+      const response = await fetch(data.ajaxUrl || window.ajaxurl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: formData,
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload || !payload.success) {
+        throw new Error((payload && payload.data && payload.data.message) || strings.uploadError);
+      }
+
+      return payload.data;
     }
 
     async applyImageWatermark(context, canvasWidth, canvasHeight) {
@@ -725,7 +736,8 @@
         if (!this.watermarkLogo) {
           return;
         }
-        const logo = await loadImage(this.watermarkLogo.file);
+        const logoBlob = await fetchMediaBlob(this.watermarkLogo.url);
+        const logo = await loadImageFromBlob(logoBlob);
         this.drawLogoWatermark(context, canvasWidth, canvasHeight, logo);
         return;
       }
@@ -759,12 +771,11 @@
 
       drawWatermarkBackdrop(context, point.x, point.y, boxWidth, boxHeight, this.settings.watermarkBackdrop, fontSize);
       context.globalAlpha = clamp(Number(this.settings.watermarkOpacity), 0.1, 1);
-      context.fillStyle = this.settings.watermarkColor || '#ffffff';
+      context.fillStyle = this.settings.watermarkColor || '#111827';
       context.textBaseline = 'middle';
       context.textAlign = 'left';
-      context.shadowColor = 'rgb(0 0 0 / 0.36)';
-      context.shadowBlur = Math.max(2, Math.round(fontSize * 0.08));
-      context.shadowOffsetY = Math.max(1, Math.round(fontSize * 0.04));
+      context.shadowColor = 'rgb(255 255 255 / 0.52)';
+      context.shadowBlur = Math.max(2, Math.round(fontSize * 0.06));
       context.fillText(text, point.x + innerPadding, point.y + boxHeight / 2);
       context.restore();
     }
@@ -788,12 +799,12 @@
     }
   }
 
-  async function encodeVideoFromCanvas(file, mimeType, quality, maxWidth, onProgress) {
+  async function encodeVideoFromCanvas(blob, mimeType, quality, maxWidth, onProgress) {
     if (typeof MediaRecorder === 'undefined') {
       throw new Error(strings.unsupportedVideo);
     }
 
-    const sourceUrl = URL.createObjectURL(file);
+    const sourceUrl = URL.createObjectURL(blob);
     const video = document.createElement('video');
     video.src = sourceUrl;
     video.muted = true;
@@ -867,6 +878,35 @@
     }
   }
 
+  async function fetchMediaBlob(url) {
+    const response = await fetch(url, { credentials: 'same-origin' });
+    if (!response.ok) {
+      throw new Error(strings.fetchError);
+    }
+    return response.blob();
+  }
+
+  function normalizeAttachment(attachment) {
+    const sizes = attachment.sizes || {};
+    const thumbnail = sizes.thumbnail || sizes.medium || sizes.full || {};
+    const url = attachment.url || (sizes.full && sizes.full.url) || '';
+    const mime = attachment.mime || attachment.mimeType || '';
+
+    return {
+      id: Number(attachment.id),
+      title: attachment.title || attachment.name || '',
+      filename: attachment.filename || getFileNameFromUrl(url),
+      url,
+      mime,
+      type: mime.indexOf('video/') === 0 || attachment.type === 'video' ? 'video' : 'image',
+      filesizeHumanReadable: attachment.filesizeHumanReadable || '',
+      filesizeInBytes: Number(attachment.filesizeInBytes) || 0,
+      thumbnailUrl: thumbnail.url || url,
+      status: 'ready',
+      error: '',
+    };
+  }
+
   function getSupportedVideoMime(format) {
     if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
       return '';
@@ -909,9 +949,9 @@
     return value % 2 === 0 ? value : value - 1;
   }
 
-  function loadImage(file) {
+  function loadImageFromBlob(blob) {
     return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
+      const url = URL.createObjectURL(blob);
       const image = new Image();
       image.onload = () => {
         URL.revokeObjectURL(url);
@@ -955,8 +995,8 @@
   }
 
   function calculateWatermarkPoint(canvasWidth, canvasHeight, boxWidth, boxHeight, position, padding) {
-    const horizontal = position.includes('left') ? 'left' : position.includes('right') ? 'right' : 'center';
-    const vertical = position.includes('top') ? 'top' : position.includes('bottom') ? 'bottom' : 'center';
+    const horizontal = position.indexOf('left') !== -1 ? 'left' : position.indexOf('right') !== -1 ? 'right' : 'center';
+    const vertical = position.indexOf('top') !== -1 ? 'top' : position.indexOf('bottom') !== -1 ? 'bottom' : 'center';
     const x = horizontal === 'left' ? padding : horizontal === 'right' ? canvasWidth - boxWidth - padding : (canvasWidth - boxWidth) / 2;
     const y = vertical === 'top' ? padding : vertical === 'bottom' ? canvasHeight - boxHeight - padding : (canvasHeight - boxHeight) / 2;
 
@@ -972,7 +1012,7 @@
     }
 
     context.save();
-    context.globalAlpha = 0.5;
+    context.globalAlpha = backdrop === 'dark' ? 0.55 : 0.72;
     context.fillStyle = backdrop === 'dark' ? '#000000' : '#ffffff';
     drawRoundRect(context, x, y, width, height, Math.max(8, Math.round(radiusBase * 0.28)));
     context.fill();
@@ -1007,8 +1047,17 @@
   }
 
   function buildOutputName(prefix, fileName, extension) {
-    const baseName = fileName.replace(/\.[^/.]+$/, '') || 'converted';
+    const baseName = String(fileName || 'converted').replace(/\.[^/.]+$/, '') || 'converted';
     return `${prefix || ''}${baseName}.${extension}`;
+  }
+
+  function getFileNameFromUrl(url) {
+    try {
+      const pathname = new URL(url, window.location.href).pathname;
+      return decodeURIComponent(pathname.split('/').pop() || 'media');
+    } catch (error) {
+      return 'media';
+    }
   }
 
   function downloadBlob(blob, fileName) {
@@ -1023,7 +1072,7 @@
   }
 
   function formatBytes(bytes) {
-    if (bytes === 0) {
+    if (!Number.isFinite(bytes) || bytes <= 0) {
       return '0 B';
     }
     const units = ['B', 'KB', 'MB', 'GB'];

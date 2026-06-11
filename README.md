@@ -1,30 +1,32 @@
 # Khawaja Image & Video Format Converter for WordPress
 
-A WordPress plugin that adds a browser-based media converter with image watermark tools.
+A WordPress plugin that converts existing Media Library images and videos, then saves the converted output back to WordPress.
 
 ## Usage
 
-Install and activate the plugin, then add this shortcode to any page or post:
+Install and activate the plugin, then open:
 
-```text
-[khawaja_media_converter]
-```
+**Media > Format Converter**
 
-You can also preview it from **Media Converter** in the WordPress admin menu.
+The shortcode `[khawaja_media_converter]` is still available for logged-in users who can upload files.
 
 ## Features
 
+- Select images and videos already uploaded to the WordPress Media Library
 - Image conversion: WebP, JPEG, PNG, AVIF where supported by the browser
 - Video conversion: WebM, MP4 where supported by the browser MediaRecorder API
+- Converted files are saved as new WordPress Media Library attachments
 - Text watermark controls: text, font size, position, color, boldness, overlay, opacity
-- Logo/image watermark controls: logo upload, size, position, overlay, opacity
+- Logo/image watermark controls using an existing Media Library image
 - Result cards show file sizes, savings, and converted-at clock time
-- Client-side conversion; files are not uploaded to WordPress by this plugin
+- Light-mode WordPress admin interface
 
 ## WordPress Notes
 
 - Main plugin file includes a standard WordPress plugin header.
-- Public UI is rendered through the `[khawaja_media_converter]` shortcode.
+- Main UI is rendered in `Media > Format Converter`.
+- Public shortcode output is restricted to users with the `upload_files` capability.
 - Assets are local to the plugin and enqueued through WordPress APIs.
 - PHP output is escaped and plugin identifiers are prefixed with `kivfc`.
-- The plugin stores no options, custom tables, or uploaded media.
+- The plugin stores no options or custom tables.
+- Converted media is saved through a nonce-protected WordPress AJAX endpoint.

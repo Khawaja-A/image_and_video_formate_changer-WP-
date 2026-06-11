@@ -10,13 +10,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Loads assets, shortcode output, and the admin preview page.
+ * Loads the Media Library converter admin tool and secure upload endpoint.
  */
 final class KIVFC_Plugin {
 	/**
-	 * Shortcode tag.
+	 * Shortcode tag kept for compatibility with earlier builds.
 	 */
 	private const SHORTCODE = 'khawaja_media_converter';
+
+	/**
+	 * AJAX action name.
+	 */
+	private const AJAX_ACTION = 'kivfc_save_converted_media';
+
+	/**
+	 * AJAX nonce action.
+	 */
+	private const NONCE_ACTION = 'kivfc_save_media';
 
 	/**
 	 * Singleton instance.
@@ -71,6 +81,7 @@ final class KIVFC_Plugin {
 		add_shortcode( self::SHORTCODE, array( $this, 'render_shortcode' ) );
 		add_action( 'admin_menu', array( $this, 'register_admin_page' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
+		add_action( 'wp_ajax_' . self::AJAX_ACTION, array( $this, 'save_converted_media' ) );
 	}
 
 	/**
@@ -87,7 +98,7 @@ final class KIVFC_Plugin {
 	}
 
 	/**
-	 * Register frontend assets.
+	 * Register shared assets.
 	 *
 	 * @return void
 	 */
@@ -113,13 +124,15 @@ final class KIVFC_Plugin {
 	}
 
 	/**
-	 * Enqueue assets if the current posts contain the plugin shortcode.
+	 * Enqueue assets if a shortcode exists on the current frontend request.
+	 *
+	 * The tool is only shown to users who can access the Media Library.
 	 *
 	 * @param WP_Post[] $posts Queried posts.
 	 * @return WP_Post[]
 	 */
 	public function maybe_enqueue_shortcode_assets( $posts ) {
-		if ( is_admin() || empty( $posts ) ) {
+		if ( is_admin() || empty( $posts ) || ! current_user_can( 'upload_files' ) ) {
 			return $posts;
 		}
 
@@ -134,12 +147,16 @@ final class KIVFC_Plugin {
 	}
 
 	/**
-	 * Render the public shortcode.
+	 * Render the shortcode.
 	 *
 	 * @param array<string,string> $atts Shortcode attributes.
 	 * @return string
 	 */
 	public function render_shortcode( $atts ) {
+		if ( ! current_user_can( 'upload_files' ) ) {
+			return '<p>' . esc_html__( 'Media conversion is available to users who can upload files.', 'khawaja-media-converter' ) . '</p>';
+		}
+
 		$atts = shortcode_atts(
 			array(
 				'mode'         => 'image',
@@ -159,8 +176,8 @@ final class KIVFC_Plugin {
 		<div class="kivfc-shortcode">
 			<?php if ( $show_heading ) : ?>
 				<header class="kivfc-shortcode__header">
-					<p><?php echo esc_html__( 'Media Format Converter', 'khawaja-media-converter' ); ?></p>
-					<h2><?php echo esc_html__( 'Convert images and videos', 'khawaja-media-converter' ); ?></h2>
+					<p><?php echo esc_html__( 'Media Library Converter', 'khawaja-media-converter' ); ?></p>
+					<h2><?php echo esc_html__( 'Convert existing WordPress media', 'khawaja-media-converter' ); ?></h2>
 				</header>
 			<?php endif; ?>
 			<div
@@ -174,24 +191,22 @@ final class KIVFC_Plugin {
 	}
 
 	/**
-	 * Add the admin preview page.
+	 * Add the admin tool page.
 	 *
 	 * @return void
 	 */
 	public function register_admin_page() {
-		$this->admin_page_hook = add_menu_page(
-			esc_html__( 'Media Converter', 'khawaja-media-converter' ),
-			esc_html__( 'Media Converter', 'khawaja-media-converter' ),
+		$this->admin_page_hook = add_media_page(
+			esc_html__( 'Media Format Converter', 'khawaja-media-converter' ),
+			esc_html__( 'Format Converter', 'khawaja-media-converter' ),
 			'upload_files',
 			'kivfc-media-converter',
-			array( $this, 'render_admin_page' ),
-			'dashicons-format-gallery',
-			58
+			array( $this, 'render_admin_page' )
 		);
 	}
 
 	/**
-	 * Enqueue plugin assets on the admin preview page.
+	 * Enqueue assets on the admin tool page.
 	 *
 	 * @param string $hook_suffix Current admin hook suffix.
 	 * @return void
@@ -216,14 +231,119 @@ final class KIVFC_Plugin {
 
 		?>
 		<div class="wrap kivfc-admin-page">
-			<h1><?php echo esc_html__( 'Khawaja Media Converter', 'khawaja-media-converter' ); ?></h1>
-			<p>
-				<?php echo esc_html__( 'Use this shortcode on any page or post:', 'khawaja-media-converter' ); ?>
-				<code>[khawaja_media_converter]</code>
-			</p>
-			<?php echo do_shortcode( '[khawaja_media_converter show_heading="false"]' ); ?>
+			<div class="kivfc-admin-hero">
+				<div>
+					<p><?php echo esc_html__( 'Media Library Format Converter', 'khawaja-media-converter' ); ?></p>
+					<h1><?php echo esc_html__( 'Convert existing WordPress images and videos', 'khawaja-media-converter' ); ?></h1>
+					<span><?php echo esc_html__( 'Select files already uploaded in Media Library, convert them, and save the converted version back to WordPress.', 'khawaja-media-converter' ); ?></span>
+				</div>
+			</div>
+			<div
+				class="kivfc-converter"
+				data-kivfc-converter
+				data-default-mode="image"
+			></div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Save a converted browser-generated file back into the Media Library.
+	 *
+	 * @return void
+	 */
+	public function save_converted_media() {
+		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+
+		if ( ! current_user_can( 'upload_files' ) ) {
+			wp_send_json_error(
+				array( 'message' => esc_html__( 'You do not have permission to upload files.', 'khawaja-media-converter' ) ),
+				403
+			);
+		}
+
+		if ( empty( $_FILES['file'] ) || ! is_array( $_FILES['file'] ) ) {
+			wp_send_json_error(
+				array( 'message' => esc_html__( 'No converted file was received.', 'khawaja-media-converter' ) ),
+				400
+			);
+		}
+
+		$file = $_FILES['file']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$name = isset( $_POST['file_name'] ) ? sanitize_file_name( wp_unslash( $_POST['file_name'] ) ) : '';
+
+		if ( '' !== $name ) {
+			$file['name'] = $name;
+		}
+
+		$allowed_mimes = $this->get_allowed_mime_types();
+		$filetype      = wp_check_filetype( $file['name'], $allowed_mimes );
+
+		if ( empty( $filetype['type'] ) ) {
+			wp_send_json_error(
+				array( 'message' => esc_html__( 'This converted file type is not allowed.', 'khawaja-media-converter' ) ),
+				400
+			);
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+
+		$upload = wp_handle_sideload(
+			$file,
+			array(
+				'test_form' => false,
+				'mimes'     => $allowed_mimes,
+			)
+		);
+
+		if ( isset( $upload['error'] ) ) {
+			wp_send_json_error(
+				array( 'message' => sanitize_text_field( $upload['error'] ) ),
+				400
+			);
+		}
+
+		$source_attachment_id = isset( $_POST['source_attachment_id'] ) ? absint( wp_unslash( $_POST['source_attachment_id'] ) ) : 0;
+		$attachment_title     = sanitize_text_field( pathinfo( $file['name'], PATHINFO_FILENAME ) );
+		$attachment_id        = wp_insert_attachment(
+			array(
+				'post_mime_type' => $upload['type'],
+				'post_title'     => $attachment_title,
+				'post_content'   => '',
+				'post_status'    => 'inherit',
+			),
+			$upload['file'],
+			$source_attachment_id
+		);
+
+		if ( is_wp_error( $attachment_id ) ) {
+			wp_delete_file( $upload['file'] );
+			wp_send_json_error(
+				array( 'message' => $attachment_id->get_error_message() ),
+				500
+			);
+		}
+
+		$metadata = wp_generate_attachment_metadata( $attachment_id, $upload['file'] );
+		if ( ! is_wp_error( $metadata ) && ! empty( $metadata ) ) {
+			wp_update_attachment_metadata( $attachment_id, $metadata );
+		}
+
+		if ( $source_attachment_id > 0 ) {
+			update_post_meta( $attachment_id, '_kivfc_source_attachment_id', $source_attachment_id );
+		}
+
+		wp_send_json_success(
+			array(
+				'id'       => $attachment_id,
+				'url'      => wp_get_attachment_url( $attachment_id ),
+				'editUrl'  => get_edit_post_link( $attachment_id, 'raw' ),
+				'title'    => get_the_title( $attachment_id ),
+				'mimeType' => get_post_mime_type( $attachment_id ),
+			)
+		);
 	}
 
 	/**
@@ -234,6 +354,7 @@ final class KIVFC_Plugin {
 	private function enqueue_assets() {
 		$this->register_assets();
 
+		wp_enqueue_media();
 		wp_enqueue_style( 'kivfc-converter' );
 		wp_enqueue_script( 'kivfc-converter' );
 
@@ -245,29 +366,66 @@ final class KIVFC_Plugin {
 			'kivfc-converter',
 			'kivfcConverterData',
 			array(
-				'maxImageFiles' => 100,
-				'maxVideoFiles' => 20,
-				'strings'       => array(
-					'imageMode'          => esc_html__( 'Images', 'khawaja-media-converter' ),
-					'videoMode'          => esc_html__( 'Videos', 'khawaja-media-converter' ),
-					'queue'              => esc_html__( 'Queue', 'khawaja-media-converter' ),
-					'results'            => esc_html__( 'Results', 'khawaja-media-converter' ),
-					'output'             => esc_html__( 'Output', 'khawaja-media-converter' ),
-					'chooseFiles'        => esc_html__( 'Choose Files', 'khawaja-media-converter' ),
-					'download'           => esc_html__( 'Download', 'khawaja-media-converter' ),
-					'clear'              => esc_html__( 'Clear', 'khawaja-media-converter' ),
-					'convertImages'      => esc_html__( 'Convert Images', 'khawaja-media-converter' ),
-					'convertVideos'      => esc_html__( 'Convert Videos', 'khawaja-media-converter' ),
-					'convertedAt'        => esc_html__( 'Converted at', 'khawaja-media-converter' ),
-					'lastConverted'      => esc_html__( 'Last converted:', 'khawaja-media-converter' ),
-					'noFilesConverted'   => esc_html__( 'No files were converted. Check the file list for errors.', 'khawaja-media-converter' ),
-					'unsupportedVideo'   => esc_html__( 'This browser does not support the selected video output format.', 'khawaja-media-converter' ),
-					'videoAudioNotice'   => esc_html__( 'Video conversion is browser-based and exports silent video for compatibility.', 'khawaja-media-converter' ),
-					'watermarkLogoError' => esc_html__( 'Choose an image file for the watermark logo.', 'khawaja-media-converter' ),
-				),
+				'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+				'ajaxAction'   => self::AJAX_ACTION,
+				'nonce'        => wp_create_nonce( self::NONCE_ACTION ),
+				'maxSelection' => 50,
+				'strings'      => $this->get_script_strings(),
 			)
 		);
 
 		$this->script_data_loaded = true;
+	}
+
+	/**
+	 * Return script labels.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_script_strings() {
+		return array(
+			'imageMode'           => esc_html__( 'Images', 'khawaja-media-converter' ),
+			'videoMode'           => esc_html__( 'Videos', 'khawaja-media-converter' ),
+			'selectImages'        => esc_html__( 'Select Images from Media Library', 'khawaja-media-converter' ),
+			'selectVideos'        => esc_html__( 'Select Videos from Media Library', 'khawaja-media-converter' ),
+			'selectLogo'          => esc_html__( 'Select Logo from Media Library', 'khawaja-media-converter' ),
+			'changeSelection'     => esc_html__( 'Change Selection', 'khawaja-media-converter' ),
+			'convertImages'       => esc_html__( 'Convert Images and Save', 'khawaja-media-converter' ),
+			'convertVideos'       => esc_html__( 'Convert Videos and Save', 'khawaja-media-converter' ),
+			'clear'               => esc_html__( 'Clear', 'khawaja-media-converter' ),
+			'convertedAt'         => esc_html__( 'Converted at', 'khawaja-media-converter' ),
+			'lastConverted'       => esc_html__( 'Last converted:', 'khawaja-media-converter' ),
+			'noSelection'         => esc_html__( 'Select media from the WordPress Media Library first.', 'khawaja-media-converter' ),
+			'noFilesConverted'    => esc_html__( 'No files were converted. Check the file list for errors.', 'khawaja-media-converter' ),
+			'unsupportedVideo'    => esc_html__( 'This browser does not support the selected video output format.', 'khawaja-media-converter' ),
+			'videoAudioNotice'    => esc_html__( 'Video conversion uses browser media APIs. Some browsers may export silent video or may not support MP4.', 'khawaja-media-converter' ),
+			'openAttachment'      => esc_html__( 'Open attachment', 'khawaja-media-converter' ),
+			'download'            => esc_html__( 'Download', 'khawaja-media-converter' ),
+			'savedToLibrary'      => esc_html__( 'Saved to Media Library', 'khawaja-media-converter' ),
+			'savingToLibrary'     => esc_html__( 'Saving to Media Library', 'khawaja-media-converter' ),
+			'conversionSettings'  => esc_html__( 'Conversion settings', 'khawaja-media-converter' ),
+			'selectedMedia'       => esc_html__( 'Selected Media', 'khawaja-media-converter' ),
+			'conversionResults'   => esc_html__( 'Conversion results', 'khawaja-media-converter' ),
+			'mediaLibraryOnly'    => esc_html__( 'This tool only uses files that already exist in your WordPress Media Library.', 'khawaja-media-converter' ),
+			'fetchError'          => esc_html__( 'The selected media file could not be read from your site.', 'khawaja-media-converter' ),
+			'uploadError'         => esc_html__( 'The converted file could not be saved to the Media Library.', 'khawaja-media-converter' ),
+		);
+	}
+
+	/**
+	 * Allowed converted output MIME types.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_allowed_mime_types() {
+		return array(
+			'webp' => 'image/webp',
+			'jpg'  => 'image/jpeg',
+			'jpeg' => 'image/jpeg',
+			'png'  => 'image/png',
+			'avif' => 'image/avif',
+			'webm' => 'video/webm',
+			'mp4'  => 'video/mp4',
+		);
 	}
 }
