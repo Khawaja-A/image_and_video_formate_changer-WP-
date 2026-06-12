@@ -178,7 +178,7 @@ final class KIVFC_Plugin {
 				<header class="kivfc-shortcode__header">
 					<img src="<?php echo esc_url( KIVFC_PLUGIN_URL . 'assets/images/plugin-logo.svg' ); ?>" alt="" width="72" height="72" />
 					<div>
-						<p><?php echo esc_html__( 'Media Library Converter', 'khawaja-media-converter' ); ?></p>
+						<p><?php echo esc_html__( 'Image & Video Format Converter by Khawaja', 'khawaja-media-converter' ); ?></p>
 						<h2><?php echo esc_html__( 'Convert existing WordPress media', 'khawaja-media-converter' ); ?></h2>
 						<span><?php echo esc_html__( 'Created by Khawaja Abdul Rehman', 'khawaja-media-converter' ); ?></span>
 					</div>
@@ -201,7 +201,7 @@ final class KIVFC_Plugin {
 	 */
 	public function register_admin_page() {
 		$this->admin_page_hook = add_menu_page(
-			esc_html__( 'Media Format Converter', 'khawaja-media-converter' ),
+			esc_html__( 'Image & Video Format Converter by Khawaja', 'khawaja-media-converter' ),
 			esc_html__( 'Format Converter', 'khawaja-media-converter' ),
 			'upload_files',
 			'kivfc-media-converter',
@@ -240,7 +240,7 @@ final class KIVFC_Plugin {
 			<div class="kivfc-admin-hero">
 				<img class="kivfc-admin-logo" src="<?php echo esc_url( KIVFC_PLUGIN_URL . 'assets/images/plugin-logo.svg' ); ?>" alt="" width="92" height="92" />
 				<div>
-					<p><?php echo esc_html__( 'Media Library Format Converter', 'khawaja-media-converter' ); ?></p>
+					<p><?php echo esc_html__( 'Image & Video Format Converter by Khawaja', 'khawaja-media-converter' ); ?></p>
 					<h1><?php echo esc_html__( 'Convert existing WordPress images and videos', 'khawaja-media-converter' ); ?></h1>
 					<span><?php echo esc_html__( 'Select files already uploaded in Media Library, convert them, and save the converted version back to WordPress.', 'khawaja-media-converter' ); ?></span>
 					<span class="kivfc-creator-credit"><?php echo esc_html__( 'Created by Khawaja Abdul Rehman', 'khawaja-media-converter' ); ?></span>

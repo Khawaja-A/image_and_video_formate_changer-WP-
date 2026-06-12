@@ -1,4 +1,4 @@
-# Khawaja Image & Video Format Converter for WordPress
+# Image & Video Format Converter by Khawaja
 
 A WordPress plugin that converts existing Media Library images and videos, then saves the converted output back to WordPress.
 
@@ -15,6 +15,7 @@ The shortcode `[khawaja_media_converter]` is still available for logged-in users
 ## Features
 
 - Select images and videos already uploaded to the WordPress Media Library
+- Beautiful refreshed plugin logo and app icon
 - Image conversion: WebP, JPEG, PNG, AVIF where supported by the browser
 - Video conversion: WebM, MP4 where supported by the browser MediaRecorder API
 - Converted files are saved as new WordPress Media Library attachments

@@ -164,7 +164,7 @@
         <div class="kivfc-brand">
           ${logo}
           <div>
-            <strong>Khawaja Media Converter</strong>
+            <strong>Image &amp; Video Format Converter by Khawaja</strong>
             ${credit}
           </div>
         </div>

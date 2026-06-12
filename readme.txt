@@ -1,10 +1,10 @@
-=== Khawaja Image & Video Format Converter ===
+=== Image & Video Format Converter by Khawaja ===
 Contributors: khawaja-a
 Tags: image converter, video converter, webp, watermark, media
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Created by Khawaja Abdul Rehman.
 
 == Description ==
 
-Khawaja Image & Video Format Converter adds a Media Library conversion tool to WordPress.
+Image & Video Format Converter by Khawaja adds a Media Library conversion tool to WordPress.
 
 Open the tool from:
 
@@ -63,6 +63,10 @@ The plugin uses browser-native media APIs, so available output formats depend on
 Version 1.0.0 supports text and logo watermarks for images. Video watermarking is not included yet.
 
 == Changelog ==
+
+= 1.3.0 =
+* Rename plugin to Image & Video Format Converter by Khawaja.
+* Refresh the plugin logo and app icon artwork.
 
 = 1.2.0 =
 * Add custom plugin logo and admin menu icon.
